@@ -57,7 +57,33 @@ def create_windows_for_group(
         return pd.DataFrame()
 
     sorted_group = group.sort_values("timestamp").reset_index(drop=True)
-    timestamps = sorted_group["timestamp"].dropna()
+    sorted_group = sorted_group.dropna(subset=["timestamp"]).reset_index(drop=True)
+    if sorted_group.empty:
+        return pd.DataFrame()
+
+    gap_threshold = pd.Timedelta(minutes=max(stride_minutes * 2, window_size_minutes))
+    segment_ids = sorted_group["timestamp"].diff().gt(gap_threshold).cumsum()
+    frames = []
+
+    for _, segment in sorted_group.groupby(segment_ids, sort=False):
+        frame = create_windows_for_contiguous_segment(
+            segment,
+            window_size_minutes=window_size_minutes,
+            stride_minutes=stride_minutes,
+        )
+        if not frame.empty:
+            frames.append(frame)
+
+    return pd.concat(frames, ignore_index=True, sort=False) if frames else pd.DataFrame()
+
+
+def create_windows_for_contiguous_segment(
+    segment: pd.DataFrame,
+    window_size_minutes: int = DEFAULT_WINDOW_SIZE_MINUTES,
+    stride_minutes: int = DEFAULT_WINDOW_STRIDE_MINUTES,
+) -> pd.DataFrame:
+    """공백이 큰 구간을 제외한 연속 timestamp segment에서 윈도우를 생성합니다."""
+    timestamps = segment["timestamp"].dropna()
     if timestamps.empty:
         return pd.DataFrame()
 
@@ -72,14 +98,14 @@ def create_windows_for_group(
 
     rows = []
     current_start = first_timestamp
-    manufacturer = sorted_group["manufacturer"].iloc[0]
-    substation_id = sorted_group["substation_id"].iloc[0]
-    source_files = ",".join(sorted(sorted_group["source_file"].dropna().astype(str).unique()))
+    manufacturer = segment["manufacturer"].iloc[0]
+    substation_id = segment["substation_id"].iloc[0]
+    source_files = ",".join(sorted(segment["source_file"].dropna().astype(str).unique()))
 
     while current_start <= last_window_start:
         current_end = current_start + window_delta
-        mask = (sorted_group["timestamp"] >= current_start) & (sorted_group["timestamp"] < current_end)
-        window_rows = sorted_group.loc[mask]
+        mask = (segment["timestamp"] >= current_start) & (segment["timestamp"] < current_end)
+        window_rows = segment.loc[mask]
 
         rows.append(
             {

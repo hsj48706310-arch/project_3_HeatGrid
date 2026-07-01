@@ -162,15 +162,33 @@ def select_training_intervals(
     return selected.sort_values(["manufacturer", "substation_id", "interval_start"]).reset_index(drop=True)
 
 
+def select_all_overlapping_intervals(
+    overlapping_intervals: pd.DataFrame,
+    interval_types: list[str] | None = None,
+) -> pd.DataFrame:
+    """학습 데이터 구축에 사용할 전체 겹침 라벨 구간을 선택합니다."""
+    selected_types = interval_types or TRAINING_INTERVAL_TYPES
+    selected = overlapping_intervals[
+        overlapping_intervals["interval_type"].isin(selected_types)
+    ].copy()
+    return selected.sort_values(
+        ["manufacturer", "substation_id", "interval_start", "interval_type"]
+    ).reset_index(drop=True)
+
+
 def create_read_ranges(
     selected_intervals: pd.DataFrame,
     window_size_minutes: int = DEFAULT_WINDOW_SIZE_MINUTES,
-    max_interval_hours: int = 24,
+    max_interval_hours: int | None = 24,
 ) -> pd.DataFrame:
     """선택된 라벨 구간을 기준으로 raw 운영 데이터를 읽을 시간 범위를 생성합니다."""
     rows = []
     window_delta = pd.Timedelta(minutes=window_size_minutes)
-    max_interval_delta = pd.Timedelta(hours=max_interval_hours)
+    max_interval_delta = (
+        pd.Timedelta(hours=max_interval_hours)
+        if max_interval_hours is not None
+        else None
+    )
 
     for _, row in selected_intervals.iterrows():
         interval_start = row["interval_start"]
@@ -182,7 +200,11 @@ def create_read_ranges(
             read_start = interval_start - window_delta
             read_end = interval_start + window_delta
         else:
-            capped_end = min(interval_end, interval_start + max_interval_delta)
+            capped_end = (
+                min(interval_end, interval_start + max_interval_delta)
+                if max_interval_delta is not None
+                else interval_end
+            )
             read_start = interval_start - window_delta
             read_end = capped_end + window_delta
 
@@ -349,11 +371,26 @@ def save_training_dataset(
 def summarize_training_dataset(feature_dataset: pd.DataFrame) -> dict[str, pd.DataFrame | int]:
     """Training Dataset의 label 분포와 핵심 건수를 요약합니다."""
     uncertain_count = int((feature_dataset["window_label"] == "uncertain").sum())
+    unlabeled_count = int((feature_dataset["window_label"] == "unlabeled").sum())
+    event_summary = (
+        feature_dataset.assign(
+            source_label_id=feature_dataset["matched_event_id"].fillna("no_event")
+        )
+        .groupby(["manufacturer", "substation_id", "window_label", "source_label_id"], dropna=False)
+        .size()
+        .reset_index(name="window_count")
+        .sort_values("window_count", ascending=False)
+    )
     return {
         "row_count": int(len(feature_dataset)),
         "label_counts": feature_dataset.groupby("window_label").size().reset_index(name="count"),
         "manufacturer_label_counts": feature_dataset.groupby(
             ["manufacturer", "window_label"]
         ).size().reset_index(name="count"),
+        "substation_label_counts": feature_dataset.groupby(
+            ["manufacturer", "substation_id", "window_label"]
+        ).size().reset_index(name="count"),
+        "event_window_counts": event_summary,
         "uncertain_count": uncertain_count,
+        "unlabeled_count": unlabeled_count,
     }

@@ -177,10 +177,17 @@ def create_feature_dataset(
         numeric_sensor_columns,
     )
 
-    rows = [
-        create_features_for_window(window_row, numeric_operational_df, numeric_sensor_columns)
-        for _, window_row in window_df.iterrows()
-    ]
+    rows = []
+    operational_groups = {
+        key: group.sort_values("timestamp")
+        for key, group in numeric_operational_df.groupby(["manufacturer", "substation_id"], dropna=False)
+    }
+
+    for _, window_row in window_df.iterrows():
+        key = (window_row["manufacturer"], window_row["substation_id"])
+        group = operational_groups.get(key, numeric_operational_df.iloc[0:0])
+        rows.append(create_features_for_window(window_row, group, numeric_sensor_columns))
+
     return pd.DataFrame(rows), numeric_sensor_columns
 
 
