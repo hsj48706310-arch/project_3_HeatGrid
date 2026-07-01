@@ -143,6 +143,25 @@ def compare_thresholds(
     return pd.DataFrame(rows)
 
 
+def build_prediction_results(
+    df: pd.DataFrame,
+    y_score: np.ndarray,
+    selected_threshold: float,
+    thresholds: list[float],
+    score_col: str = "risk_probability",
+) -> pd.DataFrame:
+    """10단계 평가에서 재사용할 probability와 threshold별 예측 결과를 생성합니다."""
+    result = df.copy()
+    result[score_col] = y_score
+    result["selected_threshold"] = selected_threshold
+    result["pred_risk"] = (y_score >= selected_threshold).astype(int)
+
+    for threshold in thresholds:
+        threshold_suffix = f"{threshold:.2f}".replace(".", "_")
+        result[f"pred_risk_threshold_{threshold_suffix}"] = (y_score >= threshold).astype(int)
+    return result
+
+
 def select_threshold(
     threshold_table: pd.DataFrame,
     min_pre_fault_recall: float = 0.85,
