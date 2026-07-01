@@ -6,6 +6,13 @@ PreDist 데이터셋을 활용하여 지역난방 설비의 이상 징후를 조
 
 이 프로젝트는 단순히 고장 여부를 분류하는 모델을 만드는 것이 아니라, 운영 데이터 수집부터 전처리, 라벨 정렬, 윈도우 기반 Feature Engineering, 모델 비교, Lead Time 평가, LLM Agent 입력 구조 설계까지 이어지는 End-to-End 파이프라인을 구축하는 것을 목표로 합니다.
 
+## 연구용 복사본 운영 원칙
+
+- 모든 실험과 수정은 `C:\project3.1_test`에서만 수행합니다.
+- 원본 MVP 폴더는 비교 기준으로 유지하며 수정하지 않습니다.
+- 문서, 노트북, 보고서 안의 작업 경로는 `project3.1_test` 기준으로 관리합니다.
+- 실험 변경 사항과 운영 메모는 이 README와 `docs/experiment_log.md`에 기록합니다.
+
 ## 1. 프로젝트 소개
 
 ### 프로젝트명
@@ -94,7 +101,7 @@ src/agent.py
 ## 3. 프로젝트 디렉터리 구조
 
 ```text
-project3.0_data/
+project3.1_test/
 ├── data/
 │   ├── raw/
 │   ├── interim/

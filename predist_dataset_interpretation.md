@@ -629,7 +629,7 @@ README에 따르면 Manufacturer 2의 일부 서브스테이션에서는 외기�
 
 ## 함께 보면 좋은 파일
 
-- 시각화 노트북: [predist_non_operational_visualization.ipynb](/C:/project3.0_data/predist_non_operational_visualization.ipynb)
-- 데이터셋 원본 README: [README.md](/C:/project3.0_data/data/predist_dataset/README.md)
-- 기존 요약 파일: [predist_analysis_summary.json](/C:/project3.0_data/predist_analysis_summary.json)
+- 시각화 노트북: [predist_non_operational_visualization.ipynb](/C:/project3.1_test/predist_non_operational_visualization.ipynb)
+- 데이터셋 원본 README: [README.md](/C:/project3.1_test/data/predist_dataset/README.md)
+- 기존 요약 파일: [predist_analysis_summary.json](/C:/project3.1_test/predist_analysis_summary.json)
 
