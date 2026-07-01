@@ -246,6 +246,13 @@ LightGBM은 RandomForest보다 False Positive를 줄이면서도 Isolation Fores
 
 ### Lead Time 평가 결과
 
+## Research Update
+
+- 2026-07-01 Research 05 completed in `project3.1_test` only.
+- Created `data/processed/research_training_dataset_overlap_included.csv` and `data/processed/research_training_dataset_overlap_excluded.csv`.
+- The new datasets preserve the MVP window size, stride, and feature engineering policy while adding Grade A additional fault coverage from Research 04.
+- Details are logged in `docs/experiment_log.md` and `outputs/reports/research_expanded_training_dataset.md`.
+
 Lead Time은 동일 event에서 fault 발생 시각 이전 최초 위험 탐지 시각까지의 시간으로 계산했습니다.
 
 | 모델 | 탐지 이벤트 수 / 전체 이벤트 수 | 평균 Lead Time | 중앙값 Lead Time |
