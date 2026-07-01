@@ -61,6 +61,16 @@ REPORT_PATH = REPORT_ROOT / "research_07_common_test_leadtime.md"
 
 
 @dataclass(frozen=True)
+class LeakFreeSplit:
+    """공통 test set을 제외한 뒤 만든 학습/검증 프레임(target 포함)."""
+
+    train_df: pd.DataFrame
+    validation_df: pd.DataFrame
+    excluded_event_count: int
+    excluded_window_count: int
+
+
+@dataclass(frozen=True)
 class LeakFreeModelResult:
     """공통 test set을 제외하고 학습한 모델과 학습 규모."""
 
@@ -96,21 +106,17 @@ def _common_test_exclusion_keys(common_test_df: pd.DataFrame) -> tuple[set[str],
     return event_ids, window_keys
 
 
-def train_leakfree_model(
-    dataset_name: str,
+def build_leakfree_splits(
     dataset_df: pd.DataFrame,
     common_test_df: pd.DataFrame,
-    feature_columns: list[str],
-    random_state: int = DEFAULT_RANDOM_SEED,
     train_ratio: float = 0.8,
     validation_ratio: float = 0.2,
-) -> LeakFreeModelResult:
-    """공통 test set의 이벤트/윈도우를 제외한 데이터로 LightGBM을 학습합니다."""
+) -> LeakFreeSplit:
+    """공통 test set의 이벤트/윈도우를 제외한 뒤 event-aware train/validation을 만듭니다."""
     event_ids, window_keys = _common_test_exclusion_keys(common_test_df)
 
     labeled, _, _ = separate_split_candidates(dataset_df)
-    labeled = add_source_label_id(labeled)
-    labeled = labeled.copy()
+    labeled = add_source_label_id(labeled).copy()
     labeled["_window_key"] = create_window_key(labeled)
 
     in_test_event = labeled["source_label_id"].astype(str).isin(event_ids)
@@ -123,11 +129,32 @@ def train_leakfree_model(
         train_ratio=train_ratio,
         validation_ratio=validation_ratio,
     )
-    train_df = add_binary_target(splits["train"])
-    validation_df = add_binary_target(splits["validation"])
+    return LeakFreeSplit(
+        train_df=add_binary_target(splits["train"]),
+        validation_df=add_binary_target(splits["validation"]),
+        excluded_event_count=int(labeled.loc[excluded_mask, "source_label_id"].nunique()),
+        excluded_window_count=int(excluded_mask.sum()),
+    )
 
-    x_train, y_train = split_features_target(train_df, feature_columns)
-    x_validation, y_validation = split_features_target(validation_df, feature_columns)
+
+def train_leakfree_model(
+    dataset_name: str,
+    dataset_df: pd.DataFrame,
+    common_test_df: pd.DataFrame,
+    feature_columns: list[str],
+    random_state: int = DEFAULT_RANDOM_SEED,
+    train_ratio: float = 0.8,
+    validation_ratio: float = 0.2,
+    split: LeakFreeSplit | None = None,
+) -> LeakFreeModelResult:
+    """공통 test set의 이벤트/윈도우를 제외한 데이터로 LightGBM을 학습합니다."""
+    if split is None:
+        split = build_leakfree_splits(
+            dataset_df, common_test_df, train_ratio=train_ratio, validation_ratio=validation_ratio
+        )
+
+    x_train, y_train = split_features_target(split.train_df, feature_columns)
+    x_validation, y_validation = split_features_target(split.validation_df, feature_columns)
 
     model = fit_lightgbm_classifier(
         x_train,
@@ -140,10 +167,10 @@ def train_leakfree_model(
     return LeakFreeModelResult(
         dataset_name=dataset_name,
         model=model,
-        train_row_count=int(len(train_df)),
-        validation_row_count=int(len(validation_df)),
-        excluded_event_count=int(labeled.loc[excluded_mask, "source_label_id"].nunique()),
-        excluded_window_count=int(excluded_mask.sum()),
+        train_row_count=int(len(split.train_df)),
+        validation_row_count=int(len(split.validation_df)),
+        excluded_event_count=split.excluded_event_count,
+        excluded_window_count=split.excluded_window_count,
     )
 
 
